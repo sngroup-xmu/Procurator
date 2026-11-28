@@ -31,16 +31,21 @@ def _load_script(name: str):
 
 
 class ArtifactEntrypointTests(unittest.TestCase):
-    def test_table2_lists_a_bundled_spec_for_every_row(self) -> None:
-        result = subprocess.run(
-            [sys.executable, str(ARTIFACT / "scripts/table2.py"), "--list"],
-            cwd=ROOT, capture_output=True, text=True, check=True,
-        )
-        rows = [line.split("\t") for line in result.stdout.splitlines()[1:]]
-        self.assertEqual([row[0] for row in rows], ["N2", "N1", "N3", "X1", "X2", "X3", "R1", "W1"])
-        for case, _, _, spec in rows:
-            with self.subTest(case=case):
-                self.assertTrue((ROOT / spec).is_file(), spec)
+    def test_table2_contains_a_distinct_bundled_spec_for_each_property(self) -> None:
+        from dslc.speclang.parse import parse_model
+
+        cases = json.loads((ROOT / "benchmarks/MANIFEST.json").read_text(encoding="utf-8"))["table2"]
+        self.assertEqual(len(cases), 8)
+        self.assertEqual(len({case["spec"] for case in cases}), 8)
+        for case in cases:
+            with self.subTest(program=case["program"], property=case["property"]):
+                spec = ROOT / case["spec"]
+                model = parse_model(spec.read_text(encoding="utf-8"))
+                self.assertEqual(len(model.imports), 1)
+                switch = next(iter(model.imports.values()))
+                self.assertTrue((spec.parent / switch.path).is_file(), switch.path)
+                if switch.entries_path:
+                    self.assertTrue((spec.parent / switch.entries_path).is_file(), switch.entries_path)
 
     def test_wraparound_report_reads_solver_verdicts_and_requires_measured_times(self) -> None:
         from dslc.bench.collect_compile_runtime_report import _wraparound_stage_times

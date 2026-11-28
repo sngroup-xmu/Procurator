@@ -6,6 +6,16 @@
     "benchmarks/specs/smoke",
     "benchmarks/specs/regression"
   ],
+  "table2": [
+    {"program": "P4NIS.p4", "property": "Tunnel egress", "spec": "benchmarks/specs/table2/p4nis_safe_tunnel_egress_and_count.prop"},
+    {"program": "P4NIS.p4", "property": "No drop", "spec": "benchmarks/specs/table2/p4nis_safe_no_implicit_drop.prop"},
+    {"program": "P4NIS.p4", "property": "Tunnel leak", "spec": "benchmarks/specs/bench/p4nis_bug2_tunnel_state_leakage.prop"},
+    {"program": "acceptor.p4", "property": "Round number", "spec": "benchmarks/specs/table2/p4xos_acceptor_safe_vround_le_round.prop"},
+    {"program": "acceptor.p4", "property": "Round equality mutation", "spec": "benchmarks/specs/table2/p4xos_acceptor_unsafe_vround_eq_round.prop"},
+    {"program": "learner.p4", "property": "Quorum mutation", "spec": "benchmarks/specs/table2/p4xos_learner_unsafe_vote_counter_zero.prop"},
+    {"program": "spec_ops.p4", "property": "Recirculation", "spec": "benchmarks/specs/table2/recirc_next_srcaddr.prop"},
+    {"program": "partition.p4", "property": "Wraparound", "spec": "benchmarks/specs/table2/distcache_leafload_wraparound_table2.prop"}
+  ],
   "dataset_root": "benchmarks/datasets",
   "license_review": "pending per-dataset provenance review"
 }

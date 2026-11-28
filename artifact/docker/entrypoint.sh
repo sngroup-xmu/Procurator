@@ -34,9 +34,6 @@ Artifact evaluation (reproduce the archived results):
   core28       just the 28-benchmark suite (slicing + noslicing)
   wraparound   the four wraparound tasks with certificate validation
   tables       compile/runtime table + CSV summary (needs core28 results)
-  table2 --list       list the program, property and spec for each Table 2 row
-  table2 --spec FILE  verify one .prop (filename or repository path)
-  table2 ID           verify one row by ID (N2, N1, N3, X1, X2, X3, R1 or W1)
 
 help         this message
 
@@ -54,7 +51,6 @@ case "$cmd" in
   smoke)      exec artifact/scripts/run_smoke.sh "$@" ;;
   core28)     exec artifact/scripts/run_core_28_casewise.sh "$@" ;;
   wraparound) exec artifact/scripts/run_wraparound_4.sh "$@" ;;
-  table2)     exec "$PY" artifact/scripts/table2.py "$@" ;;
   tables)
     artifact/scripts/run_compile_runtime.sh
     exec "$PY" artifact/scripts/make_tables.py
