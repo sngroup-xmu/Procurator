@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from dslc.cli.gemcutter import (
@@ -28,8 +30,20 @@ class TestGemcutterResultRc(unittest.TestCase):
             ultimate_home=tmp / "ultimate-home",
         )
 
+    def test_safe_proof_prints_safe(self) -> None:
+        rc, output = self._run_with_result("RESULT: Ultimate proved your program to be correct!")
+        self.assertEqual(rc, 0)
+        self.assertIn("[RESULT] RESULT: SAFE", output)
+
     def test_timeout_result_maps_to_nonzero_rc(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
+        result = "RESULT: Ultimate could not prove your program: Timeout"
+        rc, output = self._run_with_result(result)
+        self.assertEqual(rc, 2)
+        self.assertIn(f"[RESULT] {result}", output)
+        self.assertNotIn("[RESULT] RESULT: SAFE", output)
+
+    def _run_with_result(self, result_line: str) -> tuple[int, list[str]]:
+        with tempfile.TemporaryDirectory() as td, redirect_stdout(io.StringIO()) as output:
             tmp = Path(td)
             job = self._mk_job(tmp)
             job.spec_path.parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +60,7 @@ class TestGemcutterResultRc(unittest.TestCase):
                     out.write_text("procedure main() {}\n", encoding="utf-8")
 
                 def fake_run_ultimate(**_kwargs):
-                    return _FakeRes("RESULT: Ultimate could not prove your program: Timeout", returncode=0)
+                    return _FakeRes(result_line, returncode=0)
 
                 gemcutter.compile_spec_file = fake_compile_spec_file
                 gemcutter.run_ultimate = fake_run_ultimate
@@ -81,7 +95,7 @@ class TestGemcutterResultRc(unittest.TestCase):
                 gemcutter.compile_spec_file = orig_compile
                 gemcutter.run_ultimate = orig_run
 
-            self.assertEqual(rc, 2)
+            return rc, output.getvalue().splitlines()
 
     def test_wraparound_manifest_certified_unsafe_uses_artifact_validator(self) -> None:
         import copy

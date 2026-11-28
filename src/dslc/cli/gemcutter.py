@@ -301,10 +301,10 @@ def _run_one(
     result_line = res.result_line
 
     if result_line:
-        print(f"[RESULT] {result_line}")
         # Ultimate often exits with 0 for both SAFE and UNSAFE, so use the RESULT
         # marker to provide a meaningful CLI exit status.
         if _result_line_is_unsafe(result_line):
+            print(f"[RESULT] {result_line}")
             print(f"[LOG] {job.log_path}")
 
             # Two-phase witness strategy: run the main verification with a *non-witness*
@@ -333,8 +333,10 @@ def _run_one(
                 print("[NOTE] witness rerun disabled by --no-witness-rerun")
             return 1
         if _result_line_is_safe(result_line):
+            print("[RESULT] RESULT: SAFE")
             print(f"[LOG] {job.log_path}")
             return 0
+        print(f"[RESULT] {result_line}")
         if _result_line_is_timeout_or_unknown(result_line):
             print(f"[LOG] {job.log_path}")
             # Keep timeout/unknown as non-success to avoid accidental SAFE-style
