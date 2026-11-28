@@ -31,6 +31,28 @@ def _load_script(name: str):
 
 
 class ArtifactEntrypointTests(unittest.TestCase):
+    def test_wraparound_report_reads_solver_verdicts_and_requires_measured_times(self) -> None:
+        from dslc.bench.collect_compile_runtime_report import _wraparound_stage_times
+
+        attempt = {
+            "entry": {"result_line": "RESULT: UNSAFE", "wall_time_s": 1.125},
+            "confirm": {"result_line": "RESULT: Ultimate proved your program to be incorrect!", "wall_time_s": 2},
+            "closure": {"result_line": "RESULT: Ultimate proved your program to be correct!", "wall_time_s": 3},
+        }
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            target = root / "wraparound" / "target.00.test"
+            target.mkdir(parents=True)
+            manifest = target / "wraparound.cegis.manifest.json"
+            manifest.write_text(json.dumps({"attempts": [{"entry": attempt["entry"]}, attempt]}))
+            row = _wraparound_stage_times(root)
+            self.assertIsNotNone(row)
+            self.assertEqual([1.125, 2, 3, 6.125], [row[k] for k in ("entry_s", "confirm_s", "closure_s", "total_s")])
+            self.assertEqual(1, row["attempt_index"])
+            for closure in ({"result_line": "RESULT: UNSAFE", "wall_time_s": 3}, {"result_line": "RESULT: SAFE"}):
+                manifest.write_text(json.dumps({"attempts": [{**attempt, "closure": closure}]}))
+                self.assertIsNone(_wraparound_stage_times(root))
+
     def test_expected_profiles_are_checkable_not_placeholders(self) -> None:
         for path in sorted((ARTIFACT / "expected").glob("*.expected.json")):
             with self.subTest(path=path.name):

@@ -2,6 +2,7 @@
   "profile": "compile_runtime",
   "status": "checkable",
   "expected_case_count": 28,
+  "expected_wraparound_case_count": 4,
   "required_modes": [
     "slicing",
     "noslicing"

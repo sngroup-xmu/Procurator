@@ -96,6 +96,12 @@ what is wrong) and exits 1.
   compile_runtime.actual.json / .md     per-stage wall times
 ```
 
+The **Wraparound Stage Times** table in `compile_runtime.md` gives one row
+per task and mode (four tasks, eight rows). Entry, Near-wrap (Confirm) and
+Closure are solver wall times for the successful attempt. Their sum excludes
+earlier attempts and other overhead. The JSON records the source manifest
+and its zero-based `attempt_index` for each row.
+
 ### The verdict fields
 
 Each per-case JSON records, per mode (`slicing` / `noslicing`):

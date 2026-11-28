@@ -12,6 +12,7 @@ import argparse
 import csv
 import dataclasses
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -186,6 +187,21 @@ def _validate_compile_runtime_expected(expected: dict[str, Any], actual: dict[st
             status = str(runtime.get("status") or "MISSING").upper()
             if status in INCONCLUSIVE_STATUSES:
                 findings.append(Finding(f"{spec}/{mode}: inconclusive runtime status {status}"))
+    wrap_count = expected.get("expected_wraparound_case_count")
+    if isinstance(wrap_count, int):
+        stages = actual.get("wraparound_stage_times")
+        if not isinstance(stages, dict) or len(stages) != wrap_count:
+            findings.append(Finding(f"expected stage timings for {wrap_count} wraparound tasks"))
+        if isinstance(stages, dict):
+            for spec, modes in stages.items():
+                if spec not in cases:
+                    findings.append(Finding(f"{spec}: timing record has no matching case"))
+                for mode in required_modes:
+                    record = modes.get(mode) if isinstance(modes, dict) else None
+                    for field in ("entry_s", "confirm_s", "closure_s", "total_s"):
+                        value = record.get(field) if isinstance(record, dict) else None
+                        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                            findings.append(Finding(f"{spec}/{mode}: missing or invalid {field}"))
     return findings
 
 

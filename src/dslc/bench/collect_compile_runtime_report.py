@@ -4,12 +4,15 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import os
 import subprocess
 import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from dslc.workflows.wraparound_support.certification.manifest import manifest_certified_unsafe_data
 
 
 def _repo_root() -> Path:
@@ -121,28 +124,28 @@ def _wraparound_stage_times(out_dir: Path) -> Optional[Dict[str, Any]]:
     for mp in manifests:
         try:
             data = json.loads(mp.read_text(encoding="utf-8"))
-        except Exception:
+        except (OSError, ValueError):
             continue
-        for a in data.get("attempts", []) or []:
-            if not isinstance(a, dict):
+        if not isinstance(data, dict) or not isinstance(data.get("attempts"), list):
+            continue
+        middle = "near_wrap" if data.get("cegar_mode") == "schedule_replay" else "confirm"
+        for index, attempt in enumerate(data["attempts"]):
+            if not isinstance(attempt, dict):
                 continue
-            e = a.get("entry") or {}
-            c = a.get("confirm") or {}
-            cl = a.get("closure") or {}
-            er = str(e.get("result_line", "")).upper()
-            cr = str(c.get("result_line", "")).upper()
-            clr = str(cl.get("result_line", "")).upper()
-            if "UNSAFE" in er and "UNSAFE" in cr and "SAFE" in clr:
-                es = float(e.get("wall_time_s") or 0.0)
-                cs = float(c.get("wall_time_s") or 0.0)
-                cls = float(cl.get("wall_time_s") or 0.0)
-                return {
-                    "manifest": str(mp),
-                    "entry_s": round(es, 3),
-                    "confirm_s": round(cs, 3),
-                    "closure_s": round(cls, 3),
-                    "total_s": round(es + cs + cls, 3),
-                }
+            if not manifest_certified_unsafe_data({**data, "attempts": [attempt]}):
+                continue
+            times = [attempt[k].get("wall_time_s") for k in ("entry", middle, "closure")]
+            if not all(type(t) in (float, int) and math.isfinite(t) and t >= 0 for t in times):
+                continue
+            entry, confirm, closure = times
+            return {
+                "manifest": str(mp),
+                "attempt_index": index,
+                "entry_s": round(entry, 3),
+                "confirm_s": round(confirm, 3),
+                "closure_s": round(closure, 3),
+                "total_s": round(sum(times), 3),
+            }
     return None
 
 
@@ -178,7 +181,9 @@ def _build_report_md(metrics: Dict[str, Any]) -> str:
     lines.append("")
     lines.append("## Wraparound Stage Times (from existing certified manifests)")
     lines.append("")
-    lines.append("| spec | mode | stage1 entry(s) | stage2 confirm(s) | stage3 closure(s) | total(s) |")
+    lines.append("Times cover the three solver calls in the successful attempt. End-to-end wall time above also includes retries and other overhead.")
+    lines.append("")
+    lines.append("| spec | mode | Entry (s) | Near-wrap / Confirm (s) | Closure (s) | Stage sum (s) |")
     lines.append("|---|---:|---:|---:|---:|---:|")
     for spec in sorted(metrics.get("wraparound_stage_times", {}).keys()):
         rec = metrics["wraparound_stage_times"][spec]
@@ -283,7 +288,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 out_dir = runtime.get("out_dir")
                 if not out_dir:
                     continue
-                st = _wraparound_stage_times(Path(str(out_dir)))
+                st = _wraparound_stage_times(root / out_dir)
                 if st:
                     st["out_dir"] = out_dir
                     metrics["wraparound_stage_times"][spec][mode] = st
