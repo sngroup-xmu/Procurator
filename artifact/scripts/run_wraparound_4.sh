@@ -66,4 +66,7 @@ done
 "${PYTHON}" "${ROOT}/artifact/scripts/validate_wraparound_manifests.py" \
   --results-json "${ACTUAL}"
 
+"${PYTHON}" "${ROOT}/artifact/scripts/summarize_wraparound_stage_times.py" \
+  --results-json "${ACTUAL}"
+
 echo "wraparound_4 actual: ${ACTUAL}"

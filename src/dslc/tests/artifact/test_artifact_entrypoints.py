@@ -69,6 +69,49 @@ class ArtifactEntrypointTests(unittest.TestCase):
                 manifest.write_text(json.dumps({"attempts": [{**attempt, "closure": closure}]}))
                 self.assertIsNone(_wraparound_stage_times(root))
 
+    def test_wraparound_runner_summary_prints_certified_times_for_all_modes(self) -> None:
+        mod = _load_script("summarize_wraparound_stage_times.py")
+        with tempfile.TemporaryDirectory() as td:
+            results = {}
+            for case_index in range(4):
+                spec = f"benchmarks/specs/bench/wraparound_{case_index}.prop"
+                results[spec] = {}
+                for mode_index, mode in enumerate(("slicing", "noslicing")):
+                    out_dir = Path(td) / spec.rsplit("/", 1)[-1] / mode
+                    target = out_dir / "wraparound" / "target.00.test"
+                    target.mkdir(parents=True)
+                    attempt = {
+                        "entry": {
+                            "result_line": "RESULT: UNSAFE",
+                            "wall_time_s": case_index + mode_index + 1.125,
+                        },
+                        "confirm": {
+                            "result_line": "RESULT: UNSAFE",
+                            "wall_time_s": case_index + mode_index + 2,
+                        },
+                        "closure": {
+                            "result_line": "RESULT: Ultimate proved your program to be correct!",
+                            "wall_time_s": case_index + mode_index + 3,
+                        },
+                    }
+                    (target / "wraparound.cegis.manifest.json").write_text(
+                        json.dumps({"attempts": [attempt]}),
+                        encoding="utf-8",
+                    )
+                    results[spec][mode] = {"result": {"out_dir": str(out_dir)}}
+
+            metrics = mod.collect_stage_times(results)["wraparound_stage_times"]
+            self.assertEqual(4, len(metrics))
+            for modes in metrics.values():
+                self.assertEqual({"slicing", "noslicing"}, set(modes))
+                for times in modes.values():
+                    self.assertIn("entry_s", times)
+                    self.assertIn("confirm_s", times)
+                    self.assertIn("closure_s", times)
+
+            with self.assertRaisesRegex(ValueError, "expected four wraparound"):
+                mod.collect_stage_times({"only": results["benchmarks/specs/bench/wraparound_0.prop"]})
+
     def test_expected_profiles_are_checkable_not_placeholders(self) -> None:
         for path in sorted((ARTIFACT / "expected").glob("*.expected.json")):
             with self.subTest(path=path.name):
@@ -127,6 +170,7 @@ class ArtifactEntrypointTests(unittest.TestCase):
                     self.assertIn("run_benchmark_case.sh", text)
                     self.assertIn("merge_case_results.py", text)
                     self.assertIn("--profile wraparound_4", text)
+                    self.assertIn("summarize_wraparound_stage_times.py", text)
                     self.assertNotIn("run_e2e_ablations.py", text)
                 if name == "run_compile_runtime.sh":
                     self.assertIn("core_28.casewise.actual.json", text)
