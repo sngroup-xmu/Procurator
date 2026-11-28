@@ -1,6 +1,5 @@
-// Reconstructed Procurator check for the archived R1 P4LTL property.
-// The only internally enqueued packet in this table configuration is a
-// recirculation. Set the v1model instance type at ingress for each pass.
+// If send_frame selects do_recirculate, the next packet-processing pass
+// must produce IPv4 source address 10.199.86.99.
 import sw from "../../datasets/table2/v1model-special-ops-bmv2.p4"
   entries "recirc_next_srcaddr_entries.txt";
 
@@ -12,22 +11,24 @@ node sw {
     hdr.ethernet.etherType == 2048;
     hdr.ipv4.valid == true;
   };
-  bool recirc_pass = false;
+  // Before this pass runs, action_run still names the previous egress action.
+  bool has_previous_pass = false;
+  bool check_source = false;
+  check_source = has_previous_pass
+    && (egress_send_frame.action_run == egress_send_frame.action.egress_do_recirculate);
+  has_previous_pass = true;
+
+  // The installed entries can enqueue only a recirculated packet internally.
   if (pkt_external) {
-    recirc_pass = false;
     standard_metadata.instance_type = 0;
   } else {
-    recirc_pass = true;
     standard_metadata.instance_type = 4;
   }
-  assert { (!recirc_pass) || (sw_hdr.ipv4.srcAddr == 180835939); };
+  assert { (!check_source) || (sw_hdr.ipv4.srcAddr == 180835939); };
 }
 
 global {
   queue_capacity = 1;
   deterministic_scheduler = true;
   env_thread = true;
-  // Two (environment, switch) rounds. The occupied mailbox skips the second
-  // injection and the switch processes the recirculated packet in step four.
-  max_steps = 4;
 }
