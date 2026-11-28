@@ -1,0 +1,2 @@
+//#register_write count 0 1
+//#LTLProperty: [](AP(!valid(hdr.ipv4_tunnel) || (standard_metadata.egress_spec == 2 && count[0] == 2)))

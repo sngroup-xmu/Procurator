@@ -1,0 +1,39 @@
+// P4xos-acceptor (P4TV Table 3 unsafe): stored vround must always equal stored round (false).
+//
+// A Paxos 1A packet updates round but not vround, so vround == round is violated.
+
+import acc from "../../datasets/P4xos/acceptor.p4"
+  entries "p4xos_acceptor0_init_inst0.txt";
+
+topology {}
+
+node acc {
+  external_input = true;
+  assume {
+    hdr.ethernet.valid == true;
+    hdr.ipv4.valid == true;
+    hdr.udp.valid == true;
+    hdr.paxos.valid == true;
+
+    hdr.ethernet.etherType == 2048; // IPv4
+    hdr.ipv4.protocol == 17;        // UDP
+    hdr.udp.dstPort == 34952;       // 0x8888 (PAXOS_PROTOCOL)
+
+    hdr.paxos.inst == 0;
+    hdr.paxos.msgtype == 0; // PAXOS_1A
+    hdr.paxos.rnd == 1;
+
+    hdr.ipv4.dstAddr == 0;
+  };
+}
+
+global {
+  queue_capacity = 1;
+  deterministic_scheduler = true;
+  env_thread = true;
+  max_steps = 2;
+
+  assert {
+    acc_ingress_registerVRound[0] == acc_ingress_registerRound[0];
+  };
+}

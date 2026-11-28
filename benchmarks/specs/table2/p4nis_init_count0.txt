@@ -1,0 +1,6 @@
+// P4NIS control-plane init for comparison experiments.
+// Set count[0] = 0 so user packets rotate ports 1 -> 2 -> 3 -> 1 ...
+
+// NOTE (P4TV quirk): P4TV's bmv2 command parser has a bug that may drop the
+// last token if it is a single character (e.g., `0`). Use a multi-char literal.
+register_write count 0 0x0

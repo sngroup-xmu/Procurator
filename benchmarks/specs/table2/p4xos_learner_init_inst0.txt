@@ -1,0 +1,12 @@
+// P4xos learner control-plane config for comparison experiments.
+//
+// Based on `dataset/P4xos/control_plane/config-learner.txt`, plus:
+// - initialize vote-history register for inst=0 to 0 (avoid nondet spuriousness).
+
+// NOTE (P4TV quirk): see `p4xos_acceptor0_init_inst0.txt`.
+register_write registerRound 0 0x0
+register_write registerHistory2B 0 0x0
+
+table_add transport_tbl drop 1 =>
+table_add transport_tbl forward 0 => 1 0x8888
+table_add learner_tbl handle_2b 3 =>

@@ -1,0 +1,5 @@
+table_set_default ipv4_da_lpm set_l2ptr 1
+table_add mac_da set_bd_dmac_intf 1 => 1 0 1
+table_add mac_da set_bd_dmac_intf 60444 => 2 0 1
+table_add send_frame do_recirculate 1 => 0
+table_add send_frame rewrite_mac 2 => 0

@@ -1,0 +1,5 @@
+// P4NIS control-plane init for comparison experiments.
+// Set count[0] = 1 so the next user packet takes the tunnel branch.
+
+// NOTE (P4TV quirk): see `p4nis_init_count0.txt` for why we use `0x1`.
+register_write count 0 0x1

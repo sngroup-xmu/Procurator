@@ -34,6 +34,9 @@ Artifact evaluation (reproduce the archived results):
   core28       just the 28-benchmark suite (slicing + noslicing)
   wraparound   the four wraparound tasks with certificate validation
   tables       compile/runtime table + CSV summary (needs core28 results)
+  table2       print the eight archived single-switch comparison rows as CSV
+  table2 --archive ID  print just that archived comparison row
+  table2 ID    run one Table 2 spec (N2, N1, X1, X2, X3 or R1)
 
 help         this message
 
@@ -51,6 +54,7 @@ case "$cmd" in
   smoke)      exec artifact/scripts/run_smoke.sh "$@" ;;
   core28)     exec artifact/scripts/run_core_28_casewise.sh "$@" ;;
   wraparound) exec artifact/scripts/run_wraparound_4.sh "$@" ;;
+  table2)     exec "$PY" artifact/scripts/table2.py "$@" ;;
   tables)
     artifact/scripts/run_compile_runtime.sh
     exec "$PY" artifact/scripts/make_tables.py

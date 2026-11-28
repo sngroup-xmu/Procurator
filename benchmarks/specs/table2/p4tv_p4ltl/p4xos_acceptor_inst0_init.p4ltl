@@ -1,0 +1,4 @@
+//#register_write registerAcceptorID_0 0 0
+//#register_write registerRound_0 0 0
+//#register_write registerVRound_0 0 0
+//#LTLProperty: []((AP(hdr.paxos.inst == 0)) ==> AP(assertDummy == true))

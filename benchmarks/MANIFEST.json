@@ -2,6 +2,7 @@
   "scope": "public benchmark inputs for the SIGCOMM26 artifact",
   "spec_roots": [
     "benchmarks/specs/bench",
+    "benchmarks/specs/table2",
     "benchmarks/specs/smoke",
     "benchmarks/specs/regression"
   ],

@@ -1,0 +1,41 @@
+// P4xos-acceptor (P4TV Table 3 safe): stored vround must be <= stored round.
+//
+// We restrict to inst==0 to enable slicing (regMaxIndex=0) and keep the model small.
+
+import acc from "../../datasets/P4xos/acceptor.p4"
+  entries "p4xos_acceptor0_init_inst0.txt";
+
+topology {}
+
+node acc {
+  external_input = true;
+  assume {
+    hdr.ethernet.valid == true;
+    hdr.ipv4.valid == true;
+    hdr.udp.valid == true;
+    hdr.paxos.valid == true;
+
+    hdr.ethernet.etherType == 2048; // IPv4
+    hdr.ipv4.protocol == 17;        // UDP
+    hdr.udp.dstPort == 34952;       // 0x8888 (PAXOS_PROTOCOL)
+
+    hdr.paxos.inst == 0;
+    // Paxos 1A/2A only.
+    hdr.paxos.msgtype == 0 || hdr.paxos.msgtype == 2;
+
+    // Make transport deterministic (forward case).
+    hdr.ipv4.dstAddr == 0;
+  };
+}
+
+global {
+  queue_capacity = 1;
+  deterministic_scheduler = true;
+  env_thread = true;
+  // 3 packets: (inject, pass) x3
+  max_steps = 6;
+
+  assert {
+    acc_ingress_registerVRound[0] <= acc_ingress_registerRound[0];
+  };
+}

@@ -1,0 +1,17 @@
+// P4xos acceptor control-plane config for comparison experiments.
+//
+// Based on `dataset/P4xos/control_plane/config-acceptor0.txt`, plus:
+// - initialize round/vround for inst=0 to 0 (to avoid nondet init spuriousness).
+
+// NOTE (P4TV quirk): P4TV's bmv2 command parser may drop a single-char last
+// token (e.g., `0`). Use multi-char literals like `0x0`.
+register_write registerAcceptorID 0 0x0
+
+register_write registerRound 0 0x0
+register_write registerVRound 0 0x0
+
+table_add acceptor_tbl handle_1a 0 =>
+table_add acceptor_tbl handle_2a 2 =>
+
+table_add transport_tbl drop 1 =>
+table_add transport_tbl forward 0 => 1 0x8888

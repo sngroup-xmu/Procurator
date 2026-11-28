@@ -1,0 +1,3 @@
+//#register_write registerRound_0 0 0
+//#register_write registerHistory2B_0 0 0
+//#LTLProperty: [](AP(assertDummy == true))

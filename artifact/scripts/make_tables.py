@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -56,16 +57,17 @@ def _write_e2e_summary(results_json: Path, out_csv: Path) -> int:
 
 
 def main() -> int:
+    out_dir = Path(os.environ.get("OUT_DIR") or ".tmp/procurator/artifact")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--results-json",
         type=Path,
-        default=_default_results_json(),
+        default=os.environ.get("RESULTS_JSON") or _default_results_json(out_dir),
     )
     parser.add_argument(
         "--out-csv",
         type=Path,
-        default=Path(".tmp/procurator/artifact/core_28_summary.csv"),
+        default=out_dir / "core_28_summary.csv",
     )
     args = parser.parse_args()
     if not args.results_json.exists():

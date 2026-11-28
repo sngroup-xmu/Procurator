@@ -1,0 +1,2 @@
+//#LTLProperty: []((AP(Apply(send_frame, do_recirculate))) ==> X(AP(hdr.ipv4.srcAddr == 0x0AC75663)))
+

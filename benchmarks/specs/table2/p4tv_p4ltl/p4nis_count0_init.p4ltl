@@ -1,0 +1,2 @@
+//#register_write count 0 0
+//#LTLProperty: [](AP(assertDummy == true))

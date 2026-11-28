@@ -76,6 +76,21 @@ artifact/scripts/run_benchmark_case.sh --bench atp_bug --only slicing
 `--only` accepts `slicing`, `noslicing`, or `all`. Add `--dry-run` to any
 suite script to print the exact commands without executing them.
 
+### Single-switch comparison (Table 2)
+
+```bash
+docker run --rm procurator table2       # eight archived rows, in paper order
+artifact/docker/run.sh table2 N2       # verify P4NIS tunnel egress and count
+artifact/docker/run.sh table2 R1       # verify the reconstructed recirculation spec
+```
+
+The single-case command runs the solver and saves the generated Boogie and
+solver log in `ae-out/verify/`. `N1`, `X1`, `X2` and `X3` use the same
+command. A successful safety check exits with 0. A violated assertion exits
+with 1, the expected outcome for the two P4xos assertion mutations.
+The case definitions, input provenance, and scope of each verdict are in the
+[Table 2 dataset guide](../benchmarks/specs/table2/README.md).
+
 ## 5. How to read the results
 
 ### What success looks like
@@ -101,6 +116,17 @@ per task and mode (four tasks, eight rows). Entry, Near-wrap (Confirm) and
 Closure are solver wall times for the successful attempt. Their sum excludes
 earlier attempts and other overhead. The JSON records the source manifest
 and its zero-based `attempt_index` for each row.
+
+To generate the report using the archived solver runs and fresh compile
+times in the Docker image, mount the checkout's results directory and select
+the archived JSON. Both summaries are written to `ae-out/artifact/`.
+
+```bash
+docker run --rm -v "$PWD/artifact/results:/procurator/artifact/results:ro" \
+  -v "$PWD/ae-out:/procurator/.tmp/procurator" \
+  -e RESULTS_JSON=artifact/results/core_28/core_28.casewise.actual.json \
+  procurator tables
+```
 
 ### The verdict fields
 
