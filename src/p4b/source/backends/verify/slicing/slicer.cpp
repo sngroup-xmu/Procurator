@@ -465,6 +465,8 @@ SliceResult Slicer::run(const SliceOptions& opts) {
         addVarKey(seedVars, actionRun);
     }
     std::set<std::string> packetCarriedBases = collectPacketCarriedBases(program, refMap);
+    const std::set<VarKey, VarKeyLess> packetEventFlags = {
+        {"p4b_recirculate", {}}, {"p4b_clone_i2e", {}}, {"p4b_clone_e2e", {}}, {"p4b_clone_i2i", {}}};
     // Optionally keep forwarding/drop/clone/recirc control variables as implicit seeds.
     // This is conservative (prevents slicing away control effects that can change
     // communication behavior), but may keep large parts of the pipeline for systems
@@ -495,11 +497,7 @@ SliceResult Slicer::run(const SliceOptions& opts) {
         // `p4b_*` flags are synthetic (introduced by our semantic modeling of externs
         // like recirculate/clone) and may not appear as real IR variables. Seed them
         // explicitly so that control-effecting extern calls are not sliced away.
-        for (const auto& base : {"p4b_recirculate", "p4b_clone_i2e", "p4b_clone_e2e", "p4b_clone_i2i"}) {
-            VarKey key;
-            key.base = base;
-            seedVars.insert(key);
-        }
+        seedVars.insert(packetEventFlags.begin(), packetEventFlags.end());
     }
     // If a table's actions can define a seed-relevant variable, treat its match keys as seeds too.
     for (const auto& kv : collector.tables) {
@@ -696,6 +694,27 @@ def_done:
         tableMayUsesDefs.clear();
         tableUsesDefs = buildTableUsesDefs(actionUsesDefs, &tableMayUsesDefs);
 
+        // An optional packet event depends on which action runs. Keep the
+        // lookup as a seed without treating the flag as written on every path.
+        auto packetEventSites = packetEventFlags;
+        for (const auto& [name, summary] : tableMayUsesDefs) {
+            const VarKey actionRun{name.c_str(), {"action_run"}};
+            if (!summary.defs.count(actionRun)) {
+                continue;  // The fixed default's writes already reach the CFG node.
+            }
+            for (const auto& flag : packetEventFlags) {
+                if (summary.defs.count(flag)) {
+                    packetEventSites.insert(actionRun);
+                    if (seedVars.count(flag)) {
+                        seedVars.insert(actionRun);
+                    }
+                    if (explicitSeedVars.count(flag)) {
+                        explicitSeedVars.insert(actionRun);
+                    }
+                }
+            }
+        }
+
         keepStmtIds.clear();
         keepActions.clear();
         keepTables.clear();
@@ -722,11 +741,15 @@ def_done:
                              tableUsesDefs,
                              actionUsesDefs,
                              regActionUsesDefs,
-                             &result.hasRecirculation,
                              opts.debug,
                              &extractSeedFields,
                              &seedVars,
                              refMap);
+            if (!result.hasRecirculation) {
+                result.hasRecirculation = std::any_of(
+                    node.defs.begin(), node.defs.end(),
+                    [&](const VarKey& def) { return packetEventSites.count(def) != 0; });
+            }
         }
         if (opts.debug) {
             std::cerr << "[slicer] use/def sets filled\n";
@@ -1426,7 +1449,6 @@ def_done:
                                  tableUsesDefs,
                                  actionUsesDefs,
                                  regActionUsesDefs,
-                                 nullptr,
                                  false,
                                  nullptr,
                                  nullptr,

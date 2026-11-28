@@ -966,6 +966,31 @@ static const IR::Function* findRegisterActionApply(const IR::Declaration_Instanc
     return nullptr;
 }
 
+// These externs write Boogie control flags even when they have no P4 outputs.
+// Both action-body slicing and CFG slicing need to see the same definitions.
+static void collectControlExternDefs(const IR::MethodCallExpression* call,
+                                     std::set<VarKey, VarKeyLess>& defs) {
+    if (!call || !call->method) {
+        return;
+    }
+    std::string name = call->method->toString().c_str();
+    std::transform(name.begin(), name.end(), name.begin(),
+                   [](unsigned char c) { return std::tolower(c); });
+    if (name.find("recirculate") != std::string::npos ||
+        name.find("resubmit") != std::string::npos) {
+        defs.insert({"p4b_recirculate", {}});
+    }
+    if (name.find("clone") != std::string::npos || name.find("mirror") != std::string::npos) {
+        // The clone direction may depend on the extern and its arguments.
+        defs.insert({"p4b_clone_i2e", {}});
+        defs.insert({"p4b_clone_e2e", {}});
+        defs.insert({"p4b_clone_i2i", {}});
+    }
+    if (name.find("mark_to_drop") != std::string::npos) {
+        defs.insert({"drop", {}});
+    }
+}
+
 static void collectStmtUsesDefs(const IR::Statement* stmt,
                                 UsesDefs& out,
                                 P4::TypeMap* typeMap,
@@ -1167,6 +1192,7 @@ static void collectStmtUsesDefs(const IR::Statement* stmt,
             collectExprKeys(mce, out.uses, typeMap);
             mergeSets(out.defs, out.uses);
         }
+        collectControlExternDefs(mce, out.defs);
         return;
     }
     if (auto ifs = stmt->to<IR::IfStatement>()) {
@@ -1243,7 +1269,6 @@ static void fillNodeUsesDefs(NodeInfo& node,
                              const std::unordered_map<cstring, UsesDefs>& tableUsesDefs,
                              const std::unordered_map<cstring, UsesDefs>& actionUsesDefs,
                              const std::unordered_map<cstring, UsesDefs>& regActionUsesDefs,
-                             bool* hasRecirculation,
                              bool debug,
                              const std::unordered_map<std::string, std::vector<VarKey>>* extractSeedFields = nullptr,
                              const std::set<VarKey, VarKeyLess>* seedVars = nullptr,
@@ -1479,55 +1504,7 @@ static void fillNodeUsesDefs(NodeInfo& node,
             collectExprKeys(expr, node.uses, typeMap);
             mergeSets(node.defs, node.uses);
         }
-        if (expr && expr->method) {
-            if (debug) {
-                std::cerr << "[slicer]   method name\n";
-            }
-            auto mname = expr->method->toString();
-            std::string lower;
-            lower.reserve(mname.size());
-            for (char c : mname) {
-                lower.push_back(static_cast<char>(::tolower(c)));
-            }
-            const bool isRecirculateExtern =
-                lower.find("recirculate") != std::string::npos ||
-                lower.find("resubmit") != std::string::npos;
-            const bool isCloneMirrorExtern =
-                lower.find("mirror") != std::string::npos ||
-                lower.find("clone") != std::string::npos;
-            if (hasRecirculation && (isRecirculateExtern || isCloneMirrorExtern)) {
-                *hasRecirculation = true;
-            }
-            // Preserve the semantic effect of clone/recirc/resubmit for slicing.
-            //
-            // These externs do not necessarily read/write any seed-relevant P4 state directly,
-            // but they *do* change the control/communication behavior of the program. We model
-            // them as writes to the synthetic control flags that the Boogie backend relies on
-            // (`p4b_*`). This allows `--slicing-vars` / control-seed selection to keep the
-            // relevant calls and their control dependencies.
-            if (isRecirculateExtern) {
-                VarKey key;
-                key.base = "p4b_recirculate";
-                addVarKey(node.defs, key);
-            }
-            if (isCloneMirrorExtern) {
-                VarKey i2e;
-                i2e.base = "p4b_clone_i2e";
-                addVarKey(node.defs, i2e);
-                // Be conservative: some targets/externs may map to other clone directions.
-                VarKey e2e;
-                e2e.base = "p4b_clone_e2e";
-                addVarKey(node.defs, e2e);
-                VarKey i2i;
-                i2i.base = "p4b_clone_i2i";
-                addVarKey(node.defs, i2i);
-            }
-            if (lower.find("mark_to_drop") != std::string::npos) {
-                VarKey dropKey;
-                dropKey.base = "drop";
-                addVarKey(node.defs, dropKey);
-            }
-        }
+        collectControlExternDefs(expr, node.defs);
         return;
     }
     if (auto ifs = node.stmt->to<IR::IfStatement>()) {

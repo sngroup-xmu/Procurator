@@ -23,6 +23,42 @@ class TestP4BTranslatorRegressions(unittest.TestCase):
                 return p
         return candidates[0]
 
+    def test_recirculation_seed_keeps_optional_table_action(self) -> None:
+        repo_root = repo_root_from_test(Path(__file__))
+        translator = self._p4b_bin(repo_root)
+        if not translator.exists():
+            self.skipTest("p4c translator not built")
+
+        program = repo_root / "benchmarks/datasets/table2/v1model-special-ops-bmv2.p4"
+        entries = repo_root / "benchmarks/specs/table2/recirc_next_srcaddr_entries.txt"
+        with tempfile.TemporaryDirectory() as td:
+            model = Path(td) / "recirc.bpl"
+            subprocess.run(
+                [
+                    str(translator),
+                    "--std", "p4-16",
+                    "--goto",
+                    "-I", str(repo_root / "src/p4b/source/p4include"),
+                    "--bmv2cmds", str(entries),
+                    "--no-slicing-control-seeds",
+                    "--slicing-vars=p4b_recirculate",
+                    "-o", str(model),
+                    str(program),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            boogie = model.read_text(encoding="utf-8")
+
+        procedures = dict(re.findall(r"(?ms)^procedure \{:inline 1\} ([\w.]+)\([^\n]*\n(.*?^})", boogie))
+        self.assertIn("call egress_send_frame.apply();", procedures["egress"])
+        self.assertRegex(
+            procedures["egress_send_frame.apply"],
+            r"if\(\s*meta\.fwd\.out_bd == 1bv24\s*\)\s*\{[^}]*call egress_do_recirculate\(",
+        )
+        self.assertIn("p4b_recirculate := true;", procedures["egress_do_recirculate"])
+
     def test_register_read_into_slice_lvalue_splices_whole_bitvector(self) -> None:
         """Register read out-params must not emit invalid Boogie slice assignments."""
 
