@@ -1,8 +1,6 @@
-// P4NIS (P4TV Table 3 safe1): tunnel path updates count consistently.
-//
-// In P4NIS, when count[0] == 1 the program applies `creatmytunnel()`,
-// sets egress_spec=2, and writes count[0]:=2. We force that branch via
-// control-plane init and check the post-state consistency.
+// P4NIS receives plain IPv4/TCP packets on port 0. Its parser extracts the
+// outer tunnel header only on port 2. For a plain packet, MyIngress reads
+// count[0] into temp and calls creatmytunnel() exactly when temp == 1.
 
 import s1 from "../../datasets/P4NIS/P4NIS.p4"
   entries "p4nis_init_count1.txt";
@@ -17,6 +15,7 @@ node s1 {
     hdr.ethernet.valid == true;
     hdr.ipv4.valid == true;
     hdr.tcp.valid == true;
+    hdr.ipv4_tunnel.valid == false;
 
     hdr.ethernet.etherType == 2048; // 0x0800 IPv4
     hdr.ipv4.protocol == 6;         // TCP
@@ -31,10 +30,10 @@ global {
   queue_capacity = 1;
   deterministic_scheduler = true;
   env_thread = true;
-  max_steps = 2;
-
+  // Check the emitted port and the new count both when the tunnel header is
+  // valid and whenever this packet takes the tunnel-encapsulation branch.
   assert {
-    (s1_hdr.ipv4_tunnel.valid == false)
+    ((s1_hdr.ipv4_tunnel.valid == false) && (s1_temp != 1))
       || ((s1_standard_metadata.egress_spec == 2) && (s1_count[0] == 2));
   };
 }
