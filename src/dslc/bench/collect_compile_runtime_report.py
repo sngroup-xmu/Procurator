@@ -155,6 +155,23 @@ def _fmt(v: Optional[float]) -> str:
     return f"{v:.3f}"
 
 
+def _wraparound_table(metrics: Dict[str, Any]) -> str:
+    lines = [
+        "## Wraparound Stage Times (from certified manifests)",
+        "",
+        "Times cover the three solver calls in the successful attempt. End-to-end wall time also includes retries and other overhead.",
+        "",
+        "| spec | mode | Entry (s) | Near-wrap / Confirm (s) | Closure (s) | Stage sum (s) |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for spec, modes in sorted(metrics.get("wraparound_stage_times", {}).items()):
+        for mode in ("slicing", "noslicing"):
+            times = modes.get(mode) or {}
+            cells = [_fmt(times.get(key)) for key in ("entry_s", "confirm_s", "closure_s", "total_s")]
+            lines.append(" | ".join([f"| `{spec}`", f"`{mode}`", *cells]) + " |")
+    return "\n".join(lines)
+
+
 def _build_report_md(metrics: Dict[str, Any]) -> str:
     lines: List[str] = []
     lines.append("# Compile/Runtime Integrated Report")
@@ -179,20 +196,7 @@ def _build_report_md(metrics: Dict[str, Any]) -> str:
                 + f"`{spec}` | `{mode}` | {_fmt(rt.get('wall_s'))} | `{rt.get('status','-')}` | {_fmt(cp.get('wall_s'))} | {_fmt(prof.get('frontend_prune_total_s'))} | {_fmt(prof.get('frontend_translate_total_s'))} | {_fmt(prof.get('python_harness_emit_s'))} | {_fmt(prof.get('total_backend_compile_s'))} |"
             )
     lines.append("")
-    lines.append("## Wraparound Stage Times (from existing certified manifests)")
-    lines.append("")
-    lines.append("Times cover the three solver calls in the successful attempt. End-to-end wall time above also includes retries and other overhead.")
-    lines.append("")
-    lines.append("| spec | mode | Entry (s) | Near-wrap / Confirm (s) | Closure (s) | Stage sum (s) |")
-    lines.append("|---|---:|---:|---:|---:|---:|")
-    for spec in sorted(metrics.get("wraparound_stage_times", {}).keys()):
-        rec = metrics["wraparound_stage_times"][spec]
-        for mode in ("slicing", "noslicing"):
-            w = rec.get(mode) or {}
-            lines.append(
-                "| "
-                + f"`{spec}` | `{mode}` | {_fmt(w.get('entry_s'))} | {_fmt(w.get('confirm_s'))} | {_fmt(w.get('closure_s'))} | {_fmt(w.get('total_s'))} |"
-            )
+    lines.append(_wraparound_table(metrics))
     lines.append("")
     return "\n".join(lines)
 
@@ -296,6 +300,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     metrics["generated_at"] = dt.datetime.now().isoformat(timespec="seconds")
     _save_json(out_json, metrics)
     out_md.write_text(_build_report_md(metrics), encoding="utf-8")
+    if metrics["wraparound_stage_times"]:
+        print(_wraparound_table(metrics))
     print(f"[OK] wrote {out_json}")
     print(f"[OK] wrote {out_md}")
     return 0

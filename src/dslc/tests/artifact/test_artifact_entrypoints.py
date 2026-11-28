@@ -31,6 +31,17 @@ def _load_script(name: str):
 
 
 class ArtifactEntrypointTests(unittest.TestCase):
+    def test_table2_lists_a_bundled_spec_for_every_row(self) -> None:
+        result = subprocess.run(
+            [sys.executable, str(ARTIFACT / "scripts/table2.py"), "--list"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        rows = [line.split("\t") for line in result.stdout.splitlines()[1:]]
+        self.assertEqual([row[0] for row in rows], ["N2", "N1", "N3", "X1", "X2", "X3", "R1", "W1"])
+        for case, _, _, spec in rows:
+            with self.subTest(case=case):
+                self.assertTrue((ROOT / spec).is_file(), spec)
+
     def test_wraparound_report_reads_solver_verdicts_and_requires_measured_times(self) -> None:
         from dslc.bench.collect_compile_runtime_report import _wraparound_stage_times
 

@@ -34,9 +34,9 @@ Artifact evaluation (reproduce the archived results):
   core28       just the 28-benchmark suite (slicing + noslicing)
   wraparound   the four wraparound tasks with certificate validation
   tables       compile/runtime table + CSV summary (needs core28 results)
-  table2       print the eight archived single-switch comparison rows as CSV
-  table2 --archive ID  print just that archived comparison row
-  table2 ID    run one Table 2 spec (N2, N1, X1, X2, X3 or R1)
+  table2 --list       list the program, property and spec for each Table 2 row
+  table2 --spec FILE  verify one .prop (filename or repository path)
+  table2 ID           verify one row by ID (N2, N1, N3, X1, X2, X3, R1 or W1)
 
 help         this message
 

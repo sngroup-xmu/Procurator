@@ -1,0 +1,6 @@
+# Table 2 leaf-load input, selected from distcache/clientrackswitch/clienttrack_entries.txt.
+# The spec fixes the incoming operation to 0x2009 and the IPv4 destination to 0.
+table_add hash_for_partition_tbl hash_for_partition 0x2009 =>
+table_add hash_leaf_partition_tbl hash_leaf_partition 0x2009 0x0->0xf => 0x2
+table_add hash_spine_partition_tbl hash_spine_partition 0x2009 0x0->0xf => 0x3
+table_add poweroftwochoice_tbl update_leaf_load 0x2009 =>

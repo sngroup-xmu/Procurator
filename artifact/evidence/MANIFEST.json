@@ -3,10 +3,6 @@
   "evidence_root": "artifact/evidence",
   "files": [
     {
-      "description": "Single-switch comparison runs from February 5–6, 2026, with tool variants, verdicts, timeout flags and recorded wall times.",
-      "path": "artifact/evidence/table2_runs.csv"
-    },
-    {
       "description": "Actor-semantics and wraparound-acceleration audit for the 28 curated E2E cases.",
       "path": "artifact/evidence/actor_wraparound_audit_28_cases.md"
     },

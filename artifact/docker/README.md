@@ -40,10 +40,6 @@ docker run --rm -v "$PWD/my.prop:/work/my.prop" \
   procurator verify --spec /work/my.prop
 ```
 
-For Table 2, `docker run --rm procurator table2` prints the eight archived
-rows. `artifact/docker/run.sh table2 N2` runs a single P4NIS check with the
-experiment's input and scheduler bound.
-
 `verify` comes pre-configured with the solver, the P4B translator, the
 ReachSafety toolchain, and the pinned `-ALL` settings profile; pass your own
 `--ultimate/--p4b-bin/--toolchain/--settings` to override.
